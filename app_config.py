@@ -1,11 +1,20 @@
 # config.py
+import os
+
 import yaml
 from fastapi import Security
 from fastapi.security import APIKeyHeader
 
+DATA_DIR = os.environ.get("DATA_DIR", "/app/data/")
+CONFIG_FILE = os.path.join(DATA_DIR, "config.yaml")
+APIKEYDB_FILE = os.path.join(DATA_DIR, "api_keys.db")
+TEMPLATES_DIR = os.path.join(DATA_DIR, "templates")
+
+
+os.makedirs(DATA_DIR, exist_ok=True)
 
 def check_in_config(parent_key: str, child_key: str, default_data: str | bool | list[str]):
-    with open("/app/data/config.yaml", "r") as config_file:
+    with open(CONFIG_FILE, "r") as config_file:
         data = yaml.safe_load(config_file)
 
     if child_key is None:

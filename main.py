@@ -27,6 +27,7 @@ limiter = Limiter(
 
 fastapi_kwargs = {}
 templates = Jinja2Templates(directory=config.TEMPLATES_DIR)
+os.makedirs(config.DATA_DIR + config.UPLOAD_FOLDER, exist_ok=True)  # * Create the data directory if it doesn't exist
 conn = sqlite3.connect(config.APIKEYDB_FILE, timeout=5) # * Create a SQLite database
 
 

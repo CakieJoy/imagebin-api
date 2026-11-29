@@ -9,7 +9,7 @@ RUN adduser --disabled-password --gecos "" imagebin
 
 WORKDIR /app
 
-ENV DATA_DIR=/app/data
+ENV DATA_DIR=/app/data/
 
 # * copy module list and install modules
 COPY requirements.txt .

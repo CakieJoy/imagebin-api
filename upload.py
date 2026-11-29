@@ -15,7 +15,7 @@ def upload_image(image: Annotated[UploadFile, File(...)], security: str = Depend
 
         image_id = f"{uuid.uuid4()}{image_extension}"
 
-        image_path = os.path.join("/app/data/" + config.UPLOAD_FOLDER, image_id)
+        image_path = os.path.join(config.DATA_DIR + config.UPLOAD_FOLDER, image_id)
 
         with open(image_path, "wb") as buffer:
             buffer.write(image.file.read())
@@ -38,7 +38,7 @@ def upload_image_authv2(security: str, image: Annotated[UploadFile, File(...)], 
 
         image_id = f"{uuid.uuid4()}{image_extension}"
 
-        image_path = os.path.join("/app/data/" + config.UPLOAD_FOLDER, image_id)
+        image_path = os.path.join(config.DATA_DIR + config.UPLOAD_FOLDER, image_id)
 
         with open(image_path, "wb") as buffer:
             buffer.write(image.file.read())

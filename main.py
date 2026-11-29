@@ -26,15 +26,16 @@ limiter = Limiter(
     enabled=False if config.DISABLE_RATE_LIMIT else True)
 
 fastapi_kwargs = {}
-templates = Jinja2Templates(directory="/app/data/templates")
+templates = Jinja2Templates(directory=config.TEMPLATES_DIR)
+conn = sqlite3.connect(config.APIKEYDB_FILE, timeout=5) # * Create a SQLite database
+
 
 if config.DISABLE_DOCS:  
     fastapi_kwargs.update({"docs_url": None, "redoc_url": None})
 else:
     fastapi_kwargs.update({"docs_url": "/docs", "redoc_url": "/redoc"})
 
-# * Create a SQLite database
-conn = sqlite3.connect('/app/data/api_keys.db', timeout=5)
+
 # * Add WAL mode
 conn.execute("PRAGMA journal_mode = WAL;")
 cursor = conn.cursor()
@@ -56,7 +57,7 @@ conn.close()
 if api_key_count == 0:
     # * Generate the default API key
     new_api_key = "very_secret_key_100_real"
-    conn = sqlite3.connect('/app/data/api_keys.db', timeout=5)
+    conn = sqlite3.connect(config.APIKEYDB_FILE, timeout=5)
     cursor = conn.cursor()
     hashed_key = hashlib.sha256(new_api_key.encode("utf-8")).hexdigest()
     cursor.execute("INSERT INTO api_keys (api_key, permissions) VALUES (?, ?)", (hashed_key, "*"))
@@ -71,6 +72,7 @@ else:
 
 app = FastAPI(**fastapi_kwargs)
 
+app.mount(config.IMAGE_URL_PREFIX, StaticFiles(directory=config.DATA_DIR + config.UPLOAD_FOLDER), name="images") # * mounts images
 
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
@@ -81,12 +83,11 @@ async def reload_config_endpoint(request: Request,security: str = Depends(API_ke
     config.reload_config()
     return  {"status": "200", "message": "Configuration reloaded successfully"}
 
-if not os.path.exists("/app/data/" + config.UPLOAD_FOLDER):
-    os.makedirs("/app/data/" + config.UPLOAD_FOLDER)
+if not os.path.exists(config.DATA_DIR + config.UPLOAD_FOLDER):
+    os.makedirs(config.DATA_DIR + config.UPLOAD_FOLDER)
 # * ^ this code checks if the folder exists and if doesnt create the folder
 
 
-app.mount(config.IMAGE_URL_PREFIX, StaticFiles(directory="/app/data/" + config.UPLOAD_FOLDER), name="images")
 
 # * Upload Image endpoint with AuthV1
 @app.post("/v1/upload")

@@ -9,6 +9,8 @@ RUN adduser --disabled-password --gecos "" imagebin
 
 WORKDIR /app
 
+ENV DATA_DIR=/app/data
+
 # * copy module list and install modules
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt

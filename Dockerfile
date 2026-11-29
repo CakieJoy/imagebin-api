@@ -12,6 +12,7 @@ WORKDIR /app
 ARG APP_VERSION
 
 ENV APP_VERSION=${APP_VERSION}
+ENV DATA_DIR=/app/data/
 
 
 # * copy module list and install modules

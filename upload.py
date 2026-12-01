@@ -15,7 +15,7 @@ def upload_image(image: Annotated[UploadFile, File(...)], security: str = Depend
 
         image_id = f"{uuid.uuid4()}{image_extension}"
 
-        image_path = os.path.join("/app/data/" + config.UPLOAD_FOLDER, image_id)
+        image_path = os.path.join(config.DATA_DIR + config.UPLOAD_FOLDER, image_id)
 
         with open(image_path, "wb") as buffer:
             buffer.write(image.file.read())
@@ -31,14 +31,14 @@ def upload_image(image: Annotated[UploadFile, File(...)], security: str = Depend
         raise HTTPException(status_code=400, detail={"message": "Unsupported file type", "supported_extensions": config.SUPPORTED_EXTENSIONS})
     
 
-def upload_image_authv2(security: str, image: Annotated[UploadFile, File(...)], req_permission: str = "w"):
+def upload_image_authv2(security: str, image: Annotated[UploadFile, File(...)], req_permission: str = "upload"):
     image_extension = os.path.splitext(image.filename)[1]
     
     if image_extension in config.SUPPORTED_EXTENSIONS:
 
         image_id = f"{uuid.uuid4()}{image_extension}"
 
-        image_path = os.path.join("/app/data/" + config.UPLOAD_FOLDER, image_id)
+        image_path = os.path.join(config.DATA_DIR + config.UPLOAD_FOLDER, image_id)
 
         with open(image_path, "wb") as buffer:
             buffer.write(image.file.read())

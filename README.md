@@ -16,16 +16,22 @@ It is mandatory to include authentication information in all requests sent to th
 
 ## 2. Configuration (config.yaml)
 
-The entire operational workflow of the API is managed via the `config.yaml` file. The majority of the settings can be updated dynamically. Below are the parameters and their descriptions located in the `config.yaml` file:
+The entire operational workflow of the API is managed via the `config.yaml` file. The majority of the settings can be updated dynamically. `config.yaml` is read from `$DATA_DIR/config.yaml`; `DATA_DIR` is **not** a `config.yaml` key.
+
+`DATA_DIR` is a separate environment variable read once at startup (`app_config.DATA_DIR = os.environ.get("DATA_DIR", "/app/data/")`). It defaults to `/app/data/`, or `/app/data`, in the Docker image; `app_config` creates `DATA_DIR` when the app starts (`os.makedirs(..., exist_ok=True)`); `entrypoint.sh` currently only `mkdir -p $DATA_DIR/templates` in the 404-copy branch, not `mkdir -p "$DATA_DIR" "$DATA_DIR/templates"` before `cp`, so for a custom `DATA_DIR` create/mount it first. `config.yaml` must exist or be seeded (`templates/config.template.yaml` → `$DATA_DIR/config.yaml`, only if missing); `templates/404.html` is seeded to `$DATA_DIR/templates/404.html`, only if missing. `DATA_DIR/<UPLOAD_FOLDER>` is created if missing. SQLite `api_keys.db` is `$DATA_DIR/api_keys.db`. `DATA_DIR` is **not reloadable** and is not re-read by `POST /api/v2/reload_config`. `UPLOAD_FOLDER` is relative under `DATA_DIR`. For a custom `DATA_DIR`, provide a writable mounted directory. With the current `DATA_DIR + UPLOAD_FOLDER` joining in `main.py` / `upload.py` / `delete.py`, `DATA_DIR` should end in `/` (e.g. `DATA_DIR=/srv/imagebin/data/`); `/app/data/` default works. `get_images.py` uses `os.path.join(DATA_DIR, UPLOAD_FOLDER)`. No `upload_dir()` helper.
+
+Below are the parameters and their descriptions located in the `config.yaml` file:
 
 | Parameter            | Data Type    | Description                                                                                                                                                                       |
 | :------------------- | :----------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `API_KEY`            | String       | The secret key required to access the API.                                                                                                                                        |
 | `DOMAIN`             | String       | The domain name or IP address where the server is hosted.                                                                                                                         |
-| `URL_PREFIX`         | String       | The URL prefix for hosted files. (e.g., `images`).<br>**Note:** This parameter cannot be changed dynamically via config reload (`/reload-config`); the service must be restarted. |
-| `UPLOAD_FOLDER`         | String       | The local folder name where files will be stored unencrypted and physically on the server. File names are kept exactly identical to the `image_id` in the system.                 |
-| `ALLOWED_EXTENSIONS` | List (Array) | The list of permitted file extensions (e.g., `[.png, .jpg, .pdf]`). Any file with an extension outside of this list will be rejected and not uploaded.                            |
+| `URL_PREFIX`         | String       | The URL prefix for hosted files. (e.g., `images`).<br>**Note:** This parameter cannot be changed dynamically via config reload; the service must be restarted. `URL_PREFIX` is separate from `DATA_DIR`. |
+| `UPLOAD_FOLDER`         | String       | The local folder name under `DATA_DIR` where files will be stored unencrypted and physically on the server. Default `images`. File names are kept exactly identical to the `image_id` in the system. `UPLOAD_FOLDER` is re-read for upload/delete/list, but static `URL_PREFIX` serving is not remounted and new directories are not created on reload. |
+| `supported_extensions` | List (Array) | Top-level `config.yaml` key (not `settings`): permitted file extensions (e.g., `[.png, .jpg, .pdf]`). Matching is case-sensitive; no content sniffing. Files outside this list are rejected. Built-in default `[.jpg, .jpeg, .png, .gif]`. Shipped `data/config.yaml` also includes `.txt`; `templates/config.template.yaml` does not. |
 | `DISABLE_DOCS` | Boolean | Disables /docs and /redoc (Config reload not supported)                        |
+| `BEHIND_PROXY` | Boolean | Trust proxy headers for rate limiting; reloadable. Default `true`. |
+| `debug.DISABLE_RATE_LIMIT` | Boolean | Disable slowapi `5/minute`; not effective on reload (`Limiter.enabled` fixed at startup); restart. Default `false`. |
 
 ---
 
@@ -35,9 +41,14 @@ The entire operational workflow of the API is managed via the `config.yaml` file
 Used to upload a new file to the system.
 
 * **HTTP Method:** `POST`
+
 * **Endpoint:** `/api/v2/upload`
+
+- **Required Permission:** `upload`
+
 * **Headers:**
     * `x-api-key`: `<api_key>`
+
 * **Request Body (multipart/form-data):**
     * `image` (File): The local file to be uploaded.
 
@@ -58,6 +69,8 @@ Permanently deletes a file hosted on the server from both the system and the dis
 - **HTTP Method:** `DELETE`
     
 - **Endpoint:** `/api/v2/delete`
+
+- **Required Permission:** `delete`
     
 - **Headers:**
     
@@ -81,7 +94,9 @@ Reloads the changes made to `config.yaml` into the system without shutting down 
 
 - **HTTP Method:** `POST`
     
-- **Endpoint:** `/api/v2/reload-config`
+- **Endpoint:** `/api/v2/reload_config`
+
+- **Required Permission:** `reload-config`
     
 - **Headers:**
     
@@ -99,11 +114,13 @@ Reloads the changes made to `config.yaml` into the system without shutting down 
 ```
 ### 4. Get Images
 
-List uploaded images (/data/${UPLOAD_FOLDER})
+List uploaded images (`$DATA_DIR/${UPLOAD_FOLDER}`)
 
 - **HTTP Method:** `GET`
     
 - **Endpoint:** `/api/v2/get-images`
+
+- **Required Permission:** `list`
     
 - **Headers:**
     
@@ -131,7 +148,7 @@ Creates an API key
     
 - **Endpoint:** `/api/v2/create-api-key`
 
-- **Required Permission:** `a`
+- **Required Permission:** `create-key`
     
 - **Headers:**
     
@@ -144,9 +161,13 @@ Creates an API key
 
 - **Permissions:**
 
-    - 'r' It's read permission
-    - 'w' It's write permission
-    - 'a' It's admin permission
+    - 'list' It's /api/v2/get-images permission
+    - 'upload' It's /api/v2/upload permission
+    - 'delete' It's /api/v2/delete permission
+    - 'create-key' It's /api/v2/create-api-key permission
+    - 'delete-key' It's /api/v2/delete-api-key permission
+    - 'reload-config' It's /api/v2/reload_config permission
+    - 'update-permissions' It's /api/v2/update-permissions permission
 
 #### Successful response example(`200 OK`)
 ```json
@@ -165,7 +186,7 @@ Creates an API key
     
 - **Endpoint:** `/api/v2/delete-api-key`
 
-- **Required Permission:** `a`
+- **Required Permission:** `delete-key`
     
 - **Headers:**
     
@@ -201,7 +222,7 @@ Creates an API key
     
 - **Endpoint:** `/api/v2/update-permissions`
 
-- **Required Permission:** `a`
+- **Required Permission:** `update-permissions`
     
 - **Headers:**
     
@@ -224,11 +245,11 @@ Creates an API key
 
 ## 8. Storage Details
 
-- All uploaded files are stored unencrypted (**raw**) under the directory specified in `config.yaml`.
+- All uploaded files are stored unencrypted (**raw**) under `$DATA_DIR/<UPLOAD_FOLDER>`. `DATA_DIR` defaults to `/app/data/`; `UPLOAD_FOLDER` defaults to `images`. `DATA_DIR` is read once at startup; `UPLOAD_FOLDER` is read from `config.yaml`. `main.py` creates `$DATA_DIR/<UPLOAD_FOLDER>` if missing. Static hosting is `URL_PREFIX`, separate from `DATA_DIR`.
     
 - To prevent conflicts, file names on the disk are saved to be exactly identical to the unique `image_id` value generated by the API.
 
-- API keys stores on the SQLite Database (api_keys.db)
+- API keys are stored in the SQLite database `$DATA_DIR/api_keys.db` (`api_keys.db`); no migrations; table `api_keys(uid INTEGER PRIMARY KEY AUTOINCREMENT, api_key TEXT NOT NULL, permissions TEXT NOT NULL)`; `PRAGMA journal_mode=WAL`; `timeout=5`.
 
 ###  9. How to self-host?
 The project is available on [Docker Hub](https://hub.docker.com/r/cakiejoy/imagebin-api). You can pull the image by typing:
